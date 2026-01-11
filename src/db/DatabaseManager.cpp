@@ -1,63 +1,73 @@
 #include "DatabaseManager.h"
-#include "Schema.h"
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QDebug>
+#include <QStandardPaths>
+#include <QDir>
 
 DatabaseManager& DatabaseManager::instance() {
     static DatabaseManager instance;
     return instance;
 }
 
-DatabaseManager::DatabaseManager() {}
-
-bool DatabaseManager::connect() {
-    if (QSqlDatabase::contains("qt_sql_default_connection")) {
-        m_db = QSqlDatabase::database("qt_sql_default_connection");
-    } else {
-        m_db = QSqlDatabase::addDatabase("QSQLITE");
-        // Save to AppData so it persists
-        QString path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        QDir dir(path);
-        if (!dir.exists()) dir.mkpath(".");
-
-        QString dbPath = path + "/dukan_pro_v2.db";
-        m_db.setDatabaseName(dbPath);
-        qDebug() << "DB Path:" << dbPath;
+DatabaseManager::DatabaseManager() {
+    QString dbLocation = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir dir(dbLocation);
+    if (!dir.exists()) {
+        dir.mkpath(".");
     }
+
+    QString dbPath = dbLocation + "/dukan.db";
+    m_db = QSqlDatabase::addDatabase("QSQLITE");
+    m_db.setDatabaseName(dbPath);
 
     if (!m_db.open()) {
-        qDebug() << "Connection Error:" << m_db.lastError().text();
-        return false;
+        qDebug() << "Error: Connection failed -" << m_db.lastError();
+    } else {
+        qDebug() << "Database connected at:" << dbPath;
+        initTables();
     }
-
-    // Enable Foreign Keys
-    QSqlQuery query;
-    query.exec("PRAGMA foreign_keys = ON;");
-
-    return true;
 }
 
-bool DatabaseManager::initTables() {
-    // List of all tables including SMS Settings
-    QStringList tables = {
-        Schema::TBL_USERS, Schema::TBL_CUSTOMERS, Schema::TBL_PRODUCTS,
-        Schema::TBL_INVOICES, Schema::TBL_INVOICE_ITEMS, Schema::TBL_PAYMENTS,
-        Schema::TBL_REMINDER_LOGS, Schema::TBL_SETTINGS
-    };
-
+void DatabaseManager::initTables() {
     QSqlQuery query;
-    for (const QString& sql : tables) {
-        if (!query.exec(sql)) {
-            qDebug() << "Table Error:" << query.lastError().text();
-            return false;
-        }
-    }
 
-    // Create Default Admin
-    query.exec("SELECT count(*) FROM users");
-    if (query.next() && query.value(0).toInt() == 0) {
-        // Default: admin / 12345
-        query.exec("INSERT INTO users (username, password_hash, role, full_name) "
-                   "VALUES ('admin', '12345', 'ADMIN', 'Shop Owner')");
-        qDebug() << "Default Admin Created";
-    }
-    return true;
+    // 1. Users
+    query.exec("CREATE TABLE IF NOT EXISTS users ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "username TEXT UNIQUE, "
+               "password TEXT, "
+               "role TEXT)");
+
+    query.exec("INSERT OR IGNORE INTO users (username, password, role) "
+               "VALUES ('admin', '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5', 'admin')");
+
+    // 2. Products
+    query.exec("CREATE TABLE IF NOT EXISTS products ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "barcode TEXT UNIQUE, "
+               "name TEXT, "
+               "cost_price REAL, "
+               "sell_price REAL, "
+               "stock_qty INTEGER)");
+
+    // 3. Customers
+    query.exec("CREATE TABLE IF NOT EXISTS customers ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "name TEXT NOT NULL, "
+               "phone TEXT, "
+               "email TEXT, "
+               "total_debt REAL DEFAULT 0, "
+               "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+
+    // 4. Sales
+    query.exec("CREATE TABLE IF NOT EXISTS sales ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "customer_id INTEGER, "
+               "total_amount REAL, "
+               "date DATETIME DEFAULT CURRENT_TIMESTAMP)");
+}
+
+bool DatabaseManager::isOpen() const {
+    return m_db.isOpen();
 }

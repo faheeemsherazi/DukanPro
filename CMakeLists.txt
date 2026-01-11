@@ -32,6 +32,22 @@ add_executable(DukanPro
         src/db/Schema.h
         src/db/DatabaseManager.cpp
         src/db/DatabaseManager.h
+        src/ui/login/LoginDialog.cpp
+        src/ui/login/LoginDialog.h
+        src/ui/dashboard/Dashboard.cpp
+        src/ui/dashboard/Dashboard.h
+        src/ui/inventory/InventoryWidget.cpp
+        src/ui/inventory/InventoryWidget.h
+        src/ui/inventory/AddProductDialog.cpp
+        src/ui/inventory/AddProductDialog.h
+        src/ui/pos/PosWidget.cpp
+        src/ui/pos/PosWidget.h
+        src/ui/pos/QuantityDialog.cpp
+        src/ui/pos/QuantityDialog.h
+        src/ui/pos/AddCustomerDialog.cpp
+        src/ui/pos/AddCustomerDialog.h
+        src/ui/pos/SelectCustomerDialog.cpp
+        src/ui/pos/SelectCustomerDialog.h
 )
 
 # 5. Link Libraries
