@@ -48,6 +48,14 @@ add_executable(DukanPro
         src/ui/pos/AddCustomerDialog.h
         src/ui/pos/SelectCustomerDialog.cpp
         src/ui/pos/SelectCustomerDialog.h
+        src/ui/pos/PaymentDialog.cpp
+        src/ui/pos/PaymentDialog.h
+        src/ui/inventory/CustomerWidget.cpp
+        src/ui/inventory/CustomerWidget.h
+        src/ui/settings/SettingsWidget.cpp
+        src/ui/settings/SettingsWidget.h
+        src/ui/inventory/CustomerHistoryDialog.cpp
+        src/ui/inventory/CustomerHistoryDialog.h
 )
 
 # 5. Link Libraries

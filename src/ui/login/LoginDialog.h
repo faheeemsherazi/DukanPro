@@ -11,19 +11,20 @@ class LoginDialog : public QDialog {
 
 public:
     explicit LoginDialog(QWidget *parent = nullptr);
-
-    // THIS IS THE MISSING FUNCTION CAUSING THE ERROR
     QString getUsername() const;
 
 private slots:
     void onLoginClicked();
 
 private:
-    QLineEdit *m_userInputs;
-    QLineEdit *m_passInputs;
-    QPushButton *m_loginBtn;
-    QLabel *m_statusLabel;
-    QString m_loggedInUser; // Variable to store the name
+    // UI Elements (These were missing, causing your errors)
+    QLineEdit *m_usernameInput;
+    QLineEdit *m_passwordInput;
+    QPushButton *m_btnLogin;
+    QPushButton *m_btnCancel;
+
+    // Internal Data
+    QString m_loggedInUser;
 
     void setupUI();
     void applyStyles();

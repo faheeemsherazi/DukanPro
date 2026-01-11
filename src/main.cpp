@@ -2,24 +2,26 @@
 #include "ui/login/LoginDialog.h"
 #include "ui/dashboard/Dashboard.h"
 #include "db/DatabaseManager.h"
-#include <QMessageBox>
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
 
     // 1. Initialize Database
-    // We just access the instance() and it automatically connects & initializes tables!
-    if (!DatabaseManager::instance().isOpen()) {
-        QMessageBox::critical(nullptr, "Database Error", "Could not connect to the database.");
-        return -1;
-    }
+    DatabaseManager::instance();
 
     // 2. Show Login Screen
     LoginDialog login;
     if (login.exec() == QDialog::Accepted) {
+
         // 3. If Login Success, Show Dashboard
-        Dashboard dashboard(login.getUsername());
-        dashboard.show();
+        // FIXED: Removed the argument (login.getUsername()) because
+        // Dashboard now loads its own details from the database.
+        Dashboard dashboard;
+
+        // Set window title and maximize
+        dashboard.setWindowTitle("DukanPro - Shop Management System");
+        dashboard.showMaximized();
+
         return app.exec();
     }
 

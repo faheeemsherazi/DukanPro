@@ -1,37 +1,27 @@
 #ifndef DASHBOARD_H
 #define DASHBOARD_H
 
-#include <QMainWindow>
+#include <QWidget>
 #include <QPushButton>
 #include <QStackedWidget>
-#include <QVBoxLayout>
 #include <QLabel>
 
-class Dashboard : public QMainWindow {
+class Dashboard : public QWidget {
     Q_OBJECT
 
 public:
-    // Constructor takes the username to display in the header
-    explicit Dashboard(const QString &username, QWidget *parent = nullptr);
+    explicit Dashboard(QWidget *parent = nullptr);
 
 private slots:
-    void onLogoutClicked();
-
-    // Navigation Slots (to switch pages later)
-    void showPosScreen();
-    void showInventoryScreen();
+    void updateAppTitle(const QString &newName);
 
 private:
-    // UI Components
-    QWidget *m_centralWidget;
-    QStackedWidget *m_mainStack; // The "Stage" that swaps screens
-    QLabel *m_titleLabel;
-    QLabel *m_userLabel;
+    QLabel *m_appTitle;
+    QStackedWidget *m_stack;
 
-    // Helper to create styled sidebar buttons
-    QPushButton* createNavButton(const QString &text);
-    void setupUI(const QString &username);
-    void applyStyles();
+    void setupUI();
+    QPushButton* createSidebarButton(const QString &text);
+    void loadShopName();
 };
 
 #endif // DASHBOARD_H

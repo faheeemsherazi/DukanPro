@@ -1,137 +1,119 @@
 #include "Dashboard.h"
-#include "../inventory/InventoryWidget.h"
 #include "../pos/PosWidget.h"
+#include "../inventory/InventoryWidget.h"
+#include "../inventory/CustomerWidget.h"
+#include "../settings/SettingsWidget.h"
+#include "../../db/DatabaseManager.h"
+#include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QDate>
-#include <QMessageBox>
+#include <QLabel>
+#include <QSqlQuery>
 
-Dashboard::Dashboard(const QString &username, QWidget *parent)
-    : QMainWindow(parent) {
-
-    setupUI(username);
-    applyStyles();
+Dashboard::Dashboard(QWidget *parent) : QWidget(parent) {
+    setupUI();
+    loadShopName();
 }
 
-void Dashboard::setupUI(const QString &username) {
-    this->resize(1280, 800);
-    this->setWindowTitle("DukanPro - Shop Management System");
-
-    m_centralWidget = new QWidget(this);
-    setCentralWidget(m_centralWidget);
-
-    QHBoxLayout *mainLayout = new QHBoxLayout(m_centralWidget);
-    mainLayout->setSpacing(0);
+void Dashboard::setupUI() {
+    QHBoxLayout *mainLayout = new QHBoxLayout(this);
     mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->setSpacing(0);
 
     // --- SIDEBAR ---
     QWidget *sidebar = new QWidget(this);
     sidebar->setObjectName("sidebar");
-    sidebar->setFixedWidth(260);
+    sidebar->setFixedWidth(250);
+    sidebar->setStyleSheet("background-color: #2c3e50;");
 
     QVBoxLayout *sidebarLayout = new QVBoxLayout(sidebar);
-    sidebarLayout->setSpacing(15);
-    sidebarLayout->setContentsMargins(20, 40, 20, 20);
+    sidebarLayout->setContentsMargins(0, 20, 0, 20);
+    sidebarLayout->setSpacing(10);
 
-    QLabel *brandLabel = new QLabel("DukanPro", this);
-    brandLabel->setStyleSheet("color: white; font-size: 26px; font-weight: bold; margin-bottom: 30px;");
-    brandLabel->setAlignment(Qt::AlignCenter);
-    sidebarLayout->addWidget(brandLabel);
+    // Sidebar Title
+    m_appTitle = new QLabel("DukanPro", sidebar);
+    m_appTitle->setAlignment(Qt::AlignCenter);
+    m_appTitle->setStyleSheet("color: white; font-size: 24px; font-weight: bold; margin-bottom: 20px;");
+    sidebarLayout->addWidget(m_appTitle);
 
-    QPushButton *btnPos = createNavButton("Point of Sale");
-    QPushButton *btnInventory = createNavButton("Inventory");
-    QPushButton *btnCustomers = createNavButton("Customers / Udhaar");
-    QPushButton *btnReports = createNavButton("Reports");
+    // Buttons
+    QPushButton *btnPos = createSidebarButton("Point of Sale");
+    QPushButton *btnInventory = createSidebarButton("Inventory");
+    QPushButton *btnCustomers = createSidebarButton("Customers / Udhaar");
 
+    // Add spacer
     sidebarLayout->addWidget(btnPos);
     sidebarLayout->addWidget(btnInventory);
     sidebarLayout->addWidget(btnCustomers);
-    sidebarLayout->addWidget(btnReports);
-
     sidebarLayout->addStretch();
 
-    QPushButton *btnLogout = createNavButton("Logout");
-    btnLogout->setStyleSheet("background-color: #c0392b; color: white; border-radius: 5px; padding: 10px;");
-    connect(btnLogout, &QPushButton::clicked, this, &Dashboard::onLogoutClicked);
+    // Settings & Logout
+    QPushButton *btnSettings = createSidebarButton("⚙ Settings");
+    QPushButton *btnLogout = createSidebarButton("Log Out");
+    btnLogout->setStyleSheet("text-align: left; padding: 15px; color: #e74c3c; font-weight: bold; border: none; font-size: 16px; margin-left: 20px;");
+    btnLogout->setCursor(Qt::PointingHandCursor);
+
+    sidebarLayout->addWidget(btnSettings);
     sidebarLayout->addWidget(btnLogout);
 
-    // --- CONTENT AREA ---
-    QWidget *contentArea = new QWidget(this);
-    QVBoxLayout *contentLayout = new QVBoxLayout(contentArea);
-    contentLayout->setContentsMargins(0,0,0,0);
+    // --- MAIN CONTENT AREA ---
+    m_stack = new QStackedWidget(this);
 
-    QWidget *header = new QWidget(this);
-    header->setFixedHeight(70);
-    header->setStyleSheet("background-color: white; border-bottom: 2px solid #eee;");
+    // Create Pages
+    PosWidget *posPage = new PosWidget(this);
+    InventoryWidget *invPage = new InventoryWidget(this);
+    CustomerWidget *custPage = new CustomerWidget(this);
+    SettingsWidget *settingsPage = new SettingsWidget(this);
 
-    QHBoxLayout *headerLayout = new QHBoxLayout(header);
-    m_titleLabel = new QLabel("Point of Sale", this);
-    m_titleLabel->setStyleSheet("font-size: 20px; font-weight: bold; color: #333; margin-left: 20px;");
+    // Add to Stack (Index 0, 1, 2, 3)
+    m_stack->addWidget(posPage);     // 0
+    m_stack->addWidget(invPage);     // 1
+    m_stack->addWidget(custPage);    // 2
+    m_stack->addWidget(settingsPage);// 3
 
-    m_userLabel = new QLabel(username + " | " + QDate::currentDate().toString("ddd dd MMM"), this);
-    m_userLabel->setStyleSheet("color: #000000; font-size: 14px; font-weight: bold; margin-right: 20px;");
+    // CONNECT BUTTONS
+    connect(btnPos, &QPushButton::clicked, [=](){ m_stack->setCurrentIndex(0); });
+    connect(btnInventory, &QPushButton::clicked, [=](){ m_stack->setCurrentIndex(1); });
 
-    headerLayout->addWidget(m_titleLabel);
-    headerLayout->addStretch();
-    headerLayout->addWidget(m_userLabel);
+    connect(btnCustomers, &QPushButton::clicked, [=](){
+        m_stack->setCurrentIndex(2);
+        custPage->refresh(); // REFRESH DATA (Fixes issue)
+    });
 
-    m_mainStack = new QStackedWidget(this);
+    connect(btnSettings, &QPushButton::clicked, [=](){
+        m_stack->setCurrentIndex(3);
+        settingsPage->refresh();
+    });
 
-    PosWidget *pagePos = new PosWidget(this);
-    InventoryWidget *pageInventory = new InventoryWidget(this);
+    // Connect Title Update Signal
+    connect(settingsPage, &SettingsWidget::shopDetailsUpdated, this, &Dashboard::updateAppTitle);
 
-    m_mainStack->addWidget(pagePos);       // Index 0
-    m_mainStack->addWidget(pageInventory); // Index 1
-
-    contentLayout->addWidget(header);
-    contentLayout->addWidget(m_mainStack);
+    // Logout
+    connect(btnLogout, &QPushButton::clicked, this, &QWidget::close);
 
     mainLayout->addWidget(sidebar);
-    mainLayout->addWidget(contentArea);
-
-    connect(btnPos, &QPushButton::clicked, this, &Dashboard::showPosScreen);
-    connect(btnInventory, &QPushButton::clicked, this, &Dashboard::showInventoryScreen);
-
-    btnPos->setChecked(true);
+    mainLayout->addWidget(m_stack);
 }
 
-QPushButton* Dashboard::createNavButton(const QString &text) {
-    QPushButton *btn = new QPushButton(text, this);
+QPushButton* Dashboard::createSidebarButton(const QString &text) {
+    QPushButton *btn = new QPushButton(text);
     btn->setCursor(Qt::PointingHandCursor);
+    btn->setStyleSheet(
+        "QPushButton { text-align: left; padding: 15px 20px; color: #bdc3c7; border: none; font-size: 16px; }"
+        "QPushButton:hover { background-color: #34495e; color: white; }"
+        "QPushButton:checked { background-color: #27ae60; color: white; }"
+    );
     btn->setCheckable(true);
-    btn->setFixedHeight(50);
+    btn->setAutoExclusive(true);
     return btn;
 }
 
-void Dashboard::showPosScreen() {
-    m_mainStack->setCurrentIndex(0);
-    m_titleLabel->setText("Point of Sale");
+void Dashboard::updateAppTitle(const QString &newName) {
+    m_appTitle->setText(newName);
+}
 
-    // --- THIS FIXES THE EMPTY SCREEN ---
-    PosWidget* widget = qobject_cast<PosWidget*>(m_mainStack->widget(0));
-    if (widget) {
-        widget->refresh(); // Force reload products!
+void Dashboard::loadShopName() {
+    QSqlQuery q("SELECT shop_name FROM settings WHERE id = 1");
+    if (q.next()) {
+        m_appTitle->setText(q.value(0).toString());
     }
-}
-
-void Dashboard::showInventoryScreen() {
-    m_mainStack->setCurrentIndex(1);
-    m_titleLabel->setText("Inventory Management");
-
-    InventoryWidget* widget = qobject_cast<InventoryWidget*>(m_mainStack->widget(1));
-    if (widget) {
-        widget->loadData();
-    }
-}
-
-void Dashboard::onLogoutClicked() {
-    this->close();
-}
-
-void Dashboard::applyStyles() {
-    this->setStyleSheet(
-        "QWidget#sidebar { background-color: #2c3e50; }"
-        "QPushButton { color: #bdc3c7; background: transparent; border: none; text-align: left; padding-left: 20px; font-size: 16px; }"
-        "QPushButton:hover { background-color: #34495e; color: white; }"
-        "QPushButton:checked { background-color: #2da44e; color: white; font-weight: bold; border-right: 5px solid white; }"
-    );
 }
