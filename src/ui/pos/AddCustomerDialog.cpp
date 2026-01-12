@@ -1,85 +1,75 @@
 #include "AddCustomerDialog.h"
+#include "../../db/DatabaseManager.h"
+#include <QVBoxLayout>
+#include <QPushButton>
+#include <QLabel>
 #include <QMessageBox>
+#include <QSqlQuery>
+#include <QSqlError>
 
 AddCustomerDialog::AddCustomerDialog(QWidget *parent) : QDialog(parent) {
-    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
-    setAttribute(Qt::WA_TranslucentBackground);
+    setWindowTitle("Add New Customer");
+    setFixedSize(350, 320);
     setupUI();
-    applyStyles();
 }
 
 void AddCustomerDialog::setupUI() {
-    // Parent = this (Safe Memory)
-    QVBoxLayout *mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(0, 0, 0, 0);
-
-    // Container
-    QWidget *container = new QWidget(this);
-    container->setObjectName("container");
-
-    // --- OPTIMIZATION: REMOVED SHADOW EFFECT ---
-
-    QVBoxLayout *layout = new QVBoxLayout(container);
+    QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setSpacing(15);
-    layout->setContentsMargins(25, 25, 25, 25);
+    layout->setContentsMargins(20, 20, 20, 20);
 
-    QLabel *title = new QLabel("<h3 style='color:#2c3e50; margin:0;'>Add New Customer</h3>", container);
-    title->setTextFormat(Qt::RichText);
-    title->setAlignment(Qt::AlignCenter);
+    auto createInput = [&](QString label, QString placeholder) -> QLineEdit* {
+        QLabel *lbl = new QLabel(label, this);
+        lbl->setStyleSheet("font-weight: bold; color: #2c3e50;");
+        layout->addWidget(lbl);
+        QLineEdit *edit = new QLineEdit(this);
+        edit->setPlaceholderText(placeholder);
+        edit->setStyleSheet("padding: 8px; border: 1px solid #bdc3c7; border-radius: 4px; background: white; color: black;");
+        layout->addWidget(edit);
+        return edit;
+    };
 
-    m_nameInput = new QLineEdit(container);
-    m_nameInput->setPlaceholderText("Customer Name (Compulsory)");
+    m_nameEdit = createInput("Customer Name *", "Enter Full Name");
+    m_phoneEdit = createInput("Phone Number", "0300-1234567");
+    m_emailEdit = createInput("Email Address (Optional)", "ali@example.com");
 
-    m_phoneInput = new QLineEdit(container);
-    m_phoneInput->setPlaceholderText("Phone Number (Optional)");
+    QHBoxLayout *btnLayout = new QHBoxLayout;
+    QPushButton *btnCancel = new QPushButton("Cancel", this);
+    QPushButton *btnSave = new QPushButton("Save Customer", this);
 
-    m_emailInput = new QLineEdit(container);
-    m_emailInput->setPlaceholderText("Email Address (Optional)");
+    btnCancel->setStyleSheet("background-color: #e74c3c; color: white; padding: 10px; border-radius: 4px; border: none; font-weight: bold;");
+    btnSave->setStyleSheet("background-color: #27ae60; color: white; padding: 10px; border-radius: 4px; border: none; font-weight: bold;");
 
-    QHBoxLayout *btnLayout = new QHBoxLayout();
-    m_btnCancel = new QPushButton("Cancel", container);
-    m_btnCancel->setObjectName("btnCancel");
-    m_btnCancel->setCursor(Qt::PointingHandCursor);
+    connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
+    connect(btnSave, &QPushButton::clicked, this, &AddCustomerDialog::onSave);
 
-    m_btnSave = new QPushButton("Save Customer", container);
-    m_btnSave->setObjectName("btnSave");
-    m_btnSave->setCursor(Qt::PointingHandCursor);
-
-    btnLayout->addWidget(m_btnCancel);
-    btnLayout->addWidget(m_btnSave);
-
-    connect(m_btnCancel, &QPushButton::clicked, this, &QDialog::reject);
-    connect(m_btnSave, &QPushButton::clicked, [=]() {
-        if(m_nameInput->text().trimmed().isEmpty()) {
-            QMessageBox::warning(this, "Missing Info", "Customer Name is required!");
-            return;
-        }
-        accept();
-    });
-
-    layout->addWidget(title);
-    layout->addWidget(m_nameInput);
-    layout->addWidget(m_phoneInput);
-    layout->addWidget(m_emailInput);
+    btnLayout->addWidget(btnCancel);
+    btnLayout->addWidget(btnSave);
+    layout->addStretch();
     layout->addLayout(btnLayout);
-
-    mainLayout->addWidget(container);
 }
 
-QString AddCustomerDialog::getName() const { return m_nameInput->text().trimmed(); }
-QString AddCustomerDialog::getPhone() const { return m_phoneInput->text().trimmed(); }
-QString AddCustomerDialog::getEmail() const { return m_emailInput->text().trimmed(); }
+void AddCustomerDialog::onSave() {
+    QString name = m_nameEdit->text().trimmed();
+    QString phone = m_phoneEdit->text().trimmed();
+    QString email = m_emailEdit->text().trimmed();
 
-void AddCustomerDialog::applyStyles() {
-    this->setStyleSheet(
-        // Added Border instead of Shadow
-        "QWidget#container { background-color: white; border-radius: 12px; border: 2px solid #bdc3c7; }"
-        "QLineEdit { padding: 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; background: #fafafa; color: black; }"
-        "QLineEdit:focus { border: 2px solid #3498db; background: white; }"
-        "QPushButton { padding: 10px; border-radius: 6px; font-weight: bold; font-size: 13px; border: none; }"
-        "QPushButton#btnSave { background-color: #27ae60; color: white; }"
-        "QPushButton#btnSave:hover { background-color: #219150; }"
-        "QPushButton#btnCancel { background-color: #e74c3c; color: white; }"
-        "QPushButton#btnCancel:hover { background-color: #c0392b; }"
-    );
+    if (name.isEmpty()) {
+        QMessageBox::warning(this, "Validation Error", "Name is required!");
+        return;
+    }
+
+    QSqlQuery q;
+    // --- FIX: We insert NULL for last_payment_date ---
+    q.prepare("INSERT INTO customers (name, phone, email, total_debt, last_payment_date) VALUES (:n, :p, :e, 0, NULL)");
+    q.bindValue(":n", name);
+    q.bindValue(":p", phone);
+    q.bindValue(":e", email);
+
+    if (q.exec()) {
+        QMessageBox::information(this, "Success", "Customer Added!");
+        accept();
+    } else {
+        QMessageBox::critical(this, "Error", "Failed: " + q.lastError().text());
+    }
 }

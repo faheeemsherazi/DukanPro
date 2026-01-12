@@ -3,15 +3,15 @@
 
 #include <QWidget>
 #include <QTableWidget>
-#include <QPushButton>
 #include <QLineEdit>
+#include <QPushButton>
 
 class CustomerWidget : public QWidget {
     Q_OBJECT
 
 public:
     explicit CustomerWidget(QWidget *parent = nullptr);
-    void refresh(); // To reload list
+    void refresh(); // <--- REQUIRED
 
 private slots:
     void loadCustomers();

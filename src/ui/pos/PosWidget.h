@@ -3,54 +3,56 @@
 
 #include <QWidget>
 #include <QTableWidget>
-#include <QPushButton>
-#include <QLineEdit>
 #include <QLabel>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QList>
+#include <QTimer>
+
+struct CartItem {
+    QString barcode;
+    QString name;
+    double price;
+    int qty;
+    double subtotal;
+};
 
 class PosWidget : public QWidget {
     Q_OBJECT
 
 public:
     explicit PosWidget(QWidget *parent = nullptr);
-    void refresh();
+
+    signals:
+        // --- THIS IS THE NEW SIGNAL ---
+        void databaseUpdated();
 
 private slots:
-    void onSearchProduct(const QString &text);
-    void onAddToCart();
-    void onRemoveCartItem(); // <--- NEW: Remove Button
+    void onSearchProduct();
+    void executeSearch();
+    void onAddToBill();
     void onCheckoutClicked();
-    void onSearchReturnPressed();
-    void onChangeCustomer();
+    void onRemoveItem();
+    void onSelectCustomer();
 
 private:
     QLineEdit *m_searchBar;
     QTableWidget *m_productTable;
-    QPushButton *m_btnAddManual;
-
     QTableWidget *m_cartTable;
-    QPushButton *m_btnRemoveItem; // <--- NEW: Remove Button Widget
     QLabel *m_totalLabel;
-    QLabel *m_itemCountLabel;
-    QPushButton *m_btnCheckout;
+    QLabel *m_lblCustomerName;
 
-    QWidget *m_customerPanel;
-    QLabel *m_customerNameLabel;
-    QPushButton *m_btnChangeCustomer;
+    QTimer *m_searchTimer;
 
-    int m_currentCustomerId = 0;
-    QString m_currentCustomerName = "Walk-in Customer";
-    double m_currentCustomerDebt = 0.0; // <--- NEW: Track Debt
-
-    double m_grandTotal = 0.0;
+    QList<CartItem> m_cartItems;
+    int m_selectedCustomerId = 0;
+    QString m_selectedCustomerName;
 
     void setupUI();
+    void updateProductTable(const QString &filter = "");
+    void updateCartTable();
+    void calculateTotals();
     void applyStyles();
-    void loadProducts();
-    void updateGrandTotal();
-    void addProductToBill(int row, int quantity);
-    void processSale(double cashPaid, const QString& mode); // <--- NEW: Save to DB
 };
 
 #endif // POSWIDGET_H

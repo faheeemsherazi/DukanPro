@@ -5,31 +5,23 @@
 #include <QTableWidget>
 #include <QPushButton>
 #include <QLineEdit>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QHeaderView>
 
 class InventoryWidget : public QWidget {
     Q_OBJECT
 
 public:
     explicit InventoryWidget(QWidget *parent = nullptr);
-    void loadData(); // Reloads list from Database
+    void refresh(); // <--- REQUIRED
 
 private slots:
-    void onAddClicked();
-    void onEditClicked();
-    void onDeleteClicked();
-    void onSearchChanged(const QString &text); // Live Search
+    void onAddProduct();
 
 private:
     QTableWidget *m_table;
-    QLineEdit *m_searchInput;
-    QPushButton *m_btnAdd;
-    QPushButton *m_btnEdit;
-    QPushButton *m_btnDelete;
+    QLineEdit *m_searchBar;
 
     void setupUI();
+    void loadProducts();
     void applyStyles();
 };
 

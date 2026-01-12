@@ -3,25 +3,19 @@
 
 #include <QDialog>
 #include <QSpinBox>
-#include <QPushButton>
-#include <QLabel>
-#include <QVBoxLayout>
-#include <QGraphicsDropShadowEffect>
+#include <QWidget>
 
 class QuantityDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit QuantityDialog(const QString &productName, double price, int maxStock, QWidget *parent = nullptr);
+    // We added "QWidget *parent" so it knows where to pop up!
+    explicit QuantityDialog(QWidget *parent = nullptr);
     int getQuantity() const;
 
 private:
-    QSpinBox *m_qtyInput;
-    QPushButton *m_btnConfirm;
-    QPushButton *m_btnCancel;
-
-    void setupUI(const QString &productName, double price);
-    void applyStyles();
+    QSpinBox *m_spinBox;
+    void setupUI();
 };
 
 #endif // QUANTITYDIALOG_H

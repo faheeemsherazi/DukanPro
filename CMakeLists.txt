@@ -64,4 +64,5 @@ target_link_libraries(DukanPro PRIVATE
         Qt6::Sql
         Qt6::Network
         Qt6::PrintSupport
+        Qt6::Core
 )
