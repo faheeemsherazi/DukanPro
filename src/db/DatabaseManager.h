@@ -2,24 +2,23 @@
 #define DATABASEMANAGER_H
 
 #include <QSqlDatabase>
-#include <QString>
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QDebug>
 
 class DatabaseManager {
 public:
     static DatabaseManager& instance();
-    bool isOpen() const;
+
+    // --- FIX: These are now PUBLIC so main.cpp can access them ---
+    bool openDatabase();
+    void initTables();
 
 private:
-    DatabaseManager();
-    ~DatabaseManager() = default;
-
-    DatabaseManager(const DatabaseManager&) = delete;
-    DatabaseManager& operator=(const DatabaseManager&) = delete;
+    DatabaseManager(); // Private Constructor (Singleton Pattern)
+    ~DatabaseManager();
 
     QSqlDatabase m_db;
-
-    // Changed to void to match the .cpp file
-    void initTables();
 };
 
 #endif // DATABASEMANAGER_H

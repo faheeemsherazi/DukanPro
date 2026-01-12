@@ -4,26 +4,26 @@
 #include <QWidget>
 #include <QTableWidget>
 #include <QLineEdit>
-#include <QPushButton>
 
 class CustomerWidget : public QWidget {
     Q_OBJECT
 
 public:
     explicit CustomerWidget(QWidget *parent = nullptr);
-    void refresh(); // <--- REQUIRED
+    void refresh(); // Public function to reload list
 
 private slots:
-    void loadCustomers();
     void onAddCustomer();
+    void onSearchCustomer(const QString &text);
+    void onViewHistory();
+    void onReceivePayment(); // <--- NEW FEATURE: Receive Khata Payment
 
 private:
     QTableWidget *m_table;
     QLineEdit *m_searchBar;
-    QPushButton *m_btnAdd;
 
     void setupUI();
-    void applyStyles();
+    void loadCustomers(const QString &filter = "");
 };
 
 #endif // CUSTOMERWIDGET_H
