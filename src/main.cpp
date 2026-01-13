@@ -6,7 +6,6 @@
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
 
-    // --- 1. CRASH FIX: Open Database FIRST ---
     // We keep this line so the app doesn't crash or give red errors.
     if (!DatabaseManager::instance().openDatabase()) {
         return -1;

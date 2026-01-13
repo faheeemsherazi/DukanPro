@@ -81,9 +81,8 @@ void CustomerHistoryDialog::setupUI() {
 
     mainLayout->addWidget(ctrlBox);
 
-    // --- 2. MAIN CONTENT (Tables) ---
+    // --- 2. MAIN CONTENT ---
     QHBoxLayout *contentLayout = new QHBoxLayout;
-
     QString tableStyle = R"(
         QGroupBox { font-weight: bold; color: #2c3e50; border: 1px solid #bdc3c7; border-radius: 6px; margin-top: 10px; background: white;}
         QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px;}
@@ -185,18 +184,35 @@ void CustomerHistoryDialog::onPrintReport() {
     double totalPaidRange = 0;
     double currentGlobalDebt = 0;
 
+    // 1. Get Current Final Debt
     QSqlQuery debtQ;
     debtQ.exec(QString("SELECT total_debt FROM customers WHERE id=%1").arg(m_customerId));
     if(debtQ.next()) currentGlobalDebt = debtQ.value(0).toDouble();
 
-    QString shopName = "DukanPro Store";
-    QString shopAddress = "General Market";
-    QSqlQuery shopQ("SELECT shop_name, address FROM settings WHERE id=1");
-    if(shopQ.next()){
-        shopName = shopQ.value(0).toString();
-        shopAddress = shopQ.value(1).toString();
+    // 2. Calculate Opening Balance
+    double netChangeSinceStart = 0;
+    QSqlQuery historyQ;
+    historyQ.prepare("SELECT SUM(total_amount - paid_amount) FROM sales WHERE customer_id = :cid AND date(timestamp) >= :d1");
+    historyQ.bindValue(":cid", m_customerId);
+    historyQ.bindValue(":d1", m_dateFrom->date().toString("yyyy-MM-dd"));
+    if (historyQ.exec() && historyQ.next()) {
+        netChangeSinceStart = historyQ.value(0).toDouble();
+    }
+    double runningBalance = currentGlobalDebt - netChangeSinceStart;
+
+    // 3. Get Shop Details
+    QString shopName = "Syed's Shop"; // Clean Fallback
+    QString shopAddress = "Market";
+
+    QSqlQuery shopQ;
+    if (shopQ.exec("SELECT shop_name, address FROM settings ORDER BY id DESC LIMIT 1")) {
+        if (shopQ.next()) {
+             shopName = shopQ.value(0).toString();
+             shopAddress = shopQ.value(1).toString();
+        }
     }
 
+    // 4. Prepare HTML
     QString fileName = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/FullHistory_" + m_customerName + ".html";
     QFile file(fileName);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return;
@@ -207,11 +223,13 @@ void CustomerHistoryDialog::onPrintReport() {
         << "h1, h3 { color: #2c3e50; margin: 5px; }"
         << ".header-box { text-align: center; border-bottom: 2px solid #2c3e50; padding-bottom: 10px; margin-bottom: 20px; }"
         << "table { width: 100%; border-collapse: collapse; margin-top: 10px; }"
-        << "th { background-color: #2c3e50; color: white; padding: 8px; text-align: left; }"
+        << "th { background-color: #34495e; color: white; padding: 8px; text-align: left; }"
         << "td { border: 1px solid #ddd; padding: 6px; vertical-align: top; }"
         << ".items-cell { font-size: 11px; color: #555; }"
         << ".amount { text-align: right; }"
         << ".debt-red { color: red; font-weight: bold; }"
+        << ".debt-green { color: green; font-weight: bold; }"
+        << ".balance-col { font-weight: bold; color: #2c3e50; }"
         << ".summary-box { float: right; width: 300px; border: 2px solid #2c3e50; padding: 10px; margin-top: 20px; background: #f9f9f9; }"
         << "</style></head><body>";
 
@@ -221,11 +239,21 @@ void CustomerHistoryDialog::onPrintReport() {
     out << "<h3>Customer Ledger: " << m_customerName << "</h3>";
     out << "<p>Statement Period: <b>" << m_dateFrom->date().toString("dd MMM yyyy")
         << "</b> to <b>" << m_dateTo->date().toString("dd MMM yyyy") << "</b></p>";
+
+    out << "<p style='text-align: right;'><b>Opening Balance: Rs. " << runningBalance << "</b></p>";
     out << "</div>";
 
     out << "<table>";
-    out << "<tr><th width='15%'>Date / Invoice</th><th width='40%'>Items Purchased (History)</th><th width='15%' class='amount'>Total Bill</th><th width='15%' class='amount'>Paid</th><th width='15%' class='amount'>Udhaar Added</th></tr>";
+    out << "<tr>"
+        << "<th width='15%'>Date / Invoice</th>"
+        << "<th width='30%'>Items</th>"
+        << "<th width='10%' class='amount'>Bill</th>"
+        << "<th width='10%' class='amount'>Paid</th>"
+        << "<th width='15%' class='amount'>Change</th>"
+        << "<th width='15%' class='amount'>Remaining Total Debt</th>"
+        << "</tr>";
 
+    // 5. Fetch Transactions
     QSqlQuery q;
     q.prepare("SELECT id, timestamp, total_amount, paid_amount FROM sales "
               "WHERE customer_id = :cid "
@@ -242,12 +270,14 @@ void CustomerHistoryDialog::onPrintReport() {
         QString dateStr = QDateTime::fromString(q.value(1).toString(), "yyyy-MM-dd HH:mm:ss").toString("dd-MM-yy hh:mm AP");
         double total = q.value(2).toDouble();
         double paid = q.value(3).toDouble();
-        double debtAdded = total - paid;
+
+        double balanceChange = total - paid;
+        runningBalance += balanceChange;
 
         totalBilledRange += total;
         totalPaidRange += paid;
 
-        // --- FETCH ITEMS ---
+        // Fetch Items
         QString itemListHtml = "";
         QSqlQuery qItems;
         qItems.prepare("SELECT product_name, qty, price, subtotal FROM sale_items WHERE sale_id = :sid");
@@ -258,8 +288,6 @@ void CustomerHistoryDialog::onPrintReport() {
             itemListHtml += "<b>" + qItems.value(0).toString() + "</b> (" + qItems.value(1).toString() + " x " + qItems.value(2).toString() + ") = " + qItems.value(3).toString() + "<br>";
         }
 
-        // --- FIX: IF EMPTY, FILL WITH "LOAN PAYMENT" TEXT ---
-        // If no items found, but Total is 0 and Money was Paid, it is a Loan Payment.
         if (itemListHtml.isEmpty() && total == 0 && paid > 0) {
             itemListHtml = "<span style='color: #27ae60; font-weight: bold; font-style: italic;'>Previous Loan Payment / Udhaar Received</span>";
         }
@@ -270,19 +298,34 @@ void CustomerHistoryDialog::onPrintReport() {
         out << "<td class='amount'>Rs. " << total << "</td>";
         out << "<td class='amount'>Rs. " << paid << "</td>";
 
-        if (debtAdded > 0) out << "<td class='amount debt-red'>Rs. " << debtAdded << "</td>";
-        else out << "<td class='amount'>-</td>";
+        // Change Column
+        if (balanceChange > 0) {
+            out << "<td class='amount debt-red'>+ " << balanceChange << "</td>";
+        } else if (balanceChange < 0) {
+            out << "<td class='amount debt-green'>" << balanceChange << "</td>";
+        } else {
+            out << "<td class='amount'>-</td>";
+        }
+
+        // REMAINING TOTAL DEBT COLUMN
+        out << "<td class='amount balance-col'>Rs. " << runningBalance << "</td>";
 
         out << "</tr>";
     }
 
     out << "</table>";
 
+    // 6. Summary Logic (Dynamic Label)
+    QString finalLabel = "Net Closing Balance: Rs. " + QString::number(currentGlobalDebt);
+    if (currentGlobalDebt > 0) {
+        finalLabel += " <small>(Debt)</small>"; // Only show (Debt) if > 0
+    }
+
     out << "<div class='summary-box'>";
     out << "<p>Total Bill (This Period): <b>Rs. " << totalBilledRange << "</b></p>";
     out << "<p>Total Paid (This Period): <b>Rs. " << totalPaidRange << "</b></p>";
     out << "<hr>";
-    out << "<h3 style='text-align:right; color:red;'>Net Payable Balance: Rs. " << currentGlobalDebt << "</h3>";
+    out << "<h3 style='text-align:right; color:red;'>" << finalLabel << "</h3>";
     out << "</div>";
 
     out << "</body></html>";
