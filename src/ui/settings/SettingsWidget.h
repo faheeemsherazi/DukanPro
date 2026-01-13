@@ -1,3 +1,4 @@
+
 #ifndef SETTINGSWIDGET_H
 #define SETTINGSWIDGET_H
 
