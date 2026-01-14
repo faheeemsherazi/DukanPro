@@ -5,33 +5,29 @@
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QDoubleSpinBox>
-#include <QPushButton>
-#include <QVBoxLayout>
-#include <QLabel>
 
 class AddProductDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit AddProductDialog(QWidget *parent = nullptr);
-    void loadData(int id, const QString &name, const QString &barcode, double cost, double price, int stock);
+    // Constructor now accepts an optional ID. Default is -1 (Add Mode).
+    explicit AddProductDialog(QWidget *parent = nullptr, int productId = -1);
 
 private slots:
-    void onSaveClicked();
+    void onSave();
 
 private:
-    QLineEdit *m_nameInput;
-    QLineEdit *m_barcodeInput;
-    QDoubleSpinBox *m_costInput;
-    QDoubleSpinBox *m_priceInput;
-    QSpinBox *m_stockInput;
-    QPushButton *m_btnSave;
-    QPushButton *m_btnCancel;
-    QLabel *m_titleLabel;
-    int m_editProductId = -1;
+    int m_productId;      // Stores the ID of the product being edited
+    bool m_editMode;      // True if editing, False if adding new
+
+    QLineEdit *m_nameEdit;
+    QLineEdit *m_barcodeEdit;
+    QDoubleSpinBox *m_buyPriceEdit; // Cost
+    QDoubleSpinBox *m_sellPriceEdit; // Price
+    QSpinBox *m_stockEdit;
 
     void setupUI();
-    void applyStyles();
+    void loadProductData(); // Fetches data from DB for editing
 };
 
 #endif // ADDPRODUCTDIALOG_H

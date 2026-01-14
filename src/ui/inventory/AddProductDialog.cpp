@@ -1,117 +1,159 @@
 #include "AddProductDialog.h"
 #include "../../db/DatabaseManager.h"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QMessageBox>
-#include <QFormLayout>
+#include <QDebug>
 
-AddProductDialog::AddProductDialog(QWidget *parent) : QDialog(parent) {
-    this->setWindowTitle("Product Details");
-    this->setFixedSize(400, 500);
+AddProductDialog::AddProductDialog(QWidget *parent, int productId)
+    : QDialog(parent), m_productId(productId) {
+
+    // Check if we are Adding or Editing
+    if (m_productId != -1) {
+        m_editMode = true;
+        setWindowTitle("Edit Product Details");
+    } else {
+        m_editMode = false;
+        setWindowTitle("Add New Product");
+    }
+
+    resize(450, 500);
     setupUI();
-    applyStyles();
+
+    // If Editing, automatically fill the fields
+    if (m_editMode) {
+        loadProductData();
+    }
 }
 
 void AddProductDialog::setupUI() {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
-    mainLayout->setSpacing(20);
+    mainLayout->setSpacing(15);
     mainLayout->setContentsMargins(30, 30, 30, 30);
 
-    m_titleLabel = new QLabel("Add New Product");
-    m_titleLabel->setAlignment(Qt::AlignCenter);
-    m_titleLabel->setObjectName("formTitle");
+    // Dynamic Header Title
+    QString titleText = m_editMode ? "Update Product Details" : "Add New Product";
+    QLabel *header = new QLabel(titleText, this);
+    header->setStyleSheet("font-size: 20px; font-weight: bold; color: #2c3e50; margin-bottom: 10px;");
+    header->setAlignment(Qt::AlignCenter);
+    mainLayout->addWidget(header);
 
-    QFormLayout *form = new QFormLayout();
-    form->setSpacing(15);
+    // Input Styles
+    QString inputStyle = "QLineEdit, QSpinBox, QDoubleSpinBox { border: 1px solid #bdc3c7; border-radius: 4px; padding: 8px; font-size: 14px; } QLineEdit:focus { border: 2px solid #3498db; }";
 
-    m_nameInput = new QLineEdit(this);
-    m_nameInput->setPlaceholderText("e.g. Milk");
+    // Barcode
+    mainLayout->addWidget(new QLabel("Barcode:"));
+    m_barcodeEdit = new QLineEdit(this);
+    m_barcodeEdit->setPlaceholderText("Scan or type barcode...");
+    m_barcodeEdit->setStyleSheet(inputStyle);
+    mainLayout->addWidget(m_barcodeEdit);
 
-    m_barcodeInput = new QLineEdit(this);
-    m_barcodeInput->setPlaceholderText("Barcode");
+    // Name
+    mainLayout->addWidget(new QLabel("Product Name:"));
+    m_nameEdit = new QLineEdit(this);
+    m_nameEdit->setPlaceholderText("e.g. Milk, Pepsi, Bread");
+    m_nameEdit->setStyleSheet(inputStyle);
+    mainLayout->addWidget(m_nameEdit);
 
-    m_costInput = new QDoubleSpinBox(this);
-    m_costInput->setRange(0, 1000000);
-    m_costInput->setPrefix("Rs. ");
+    // Cost (Buy Price)
+    mainLayout->addWidget(new QLabel("Cost (Buying Price):"));
+    m_buyPriceEdit = new QDoubleSpinBox(this);
+    m_buyPriceEdit->setRange(0, 1000000);
+    m_buyPriceEdit->setPrefix("Rs. ");
+    m_buyPriceEdit->setStyleSheet(inputStyle);
+    mainLayout->addWidget(m_buyPriceEdit);
 
-    m_priceInput = new QDoubleSpinBox(this);
-    m_priceInput->setRange(0, 1000000);
-    m_priceInput->setPrefix("Rs. ");
+    // Price (Sell Price)
+    mainLayout->addWidget(new QLabel("Price (Selling Price):"));
+    m_sellPriceEdit = new QDoubleSpinBox(this);
+    m_sellPriceEdit->setRange(0, 1000000);
+    m_sellPriceEdit->setPrefix("Rs. ");
+    m_sellPriceEdit->setStyleSheet(inputStyle);
+    mainLayout->addWidget(m_sellPriceEdit);
 
-    m_stockInput = new QSpinBox(this);
-    m_stockInput->setRange(0, 10000);
+    // Stock
+    mainLayout->addWidget(new QLabel("Stock Quantity:"));
+    m_stockEdit = new QSpinBox(this);
+    m_stockEdit->setRange(0, 100000);
+    m_stockEdit->setStyleSheet(inputStyle);
+    mainLayout->addWidget(m_stockEdit);
 
-    form->addRow("Name:", m_nameInput);
-    form->addRow("Barcode:", m_barcodeInput);
-    form->addRow("Cost:", m_costInput);
-    form->addRow("Price:", m_priceInput);
-    form->addRow("Stock:", m_stockInput);
+    // Buttons
+    QHBoxLayout *btnLayout = new QHBoxLayout;
 
-    QHBoxLayout *btnLayout = new QHBoxLayout();
-    m_btnSave = new QPushButton("Save Product", this);
-    m_btnCancel = new QPushButton("Cancel", this);
-    m_btnCancel->setObjectName("btnCancel");
+    QPushButton *btnCancel = new QPushButton("Cancel", this);
+    btnCancel->setCursor(Qt::PointingHandCursor);
+    btnCancel->setStyleSheet("background-color: #95a5a6; color: white; padding: 10px; border-radius: 4px; font-weight: bold;");
+    connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
 
-    connect(m_btnSave, &QPushButton::clicked, this, &AddProductDialog::onSaveClicked);
-    connect(m_btnCancel, &QPushButton::clicked, this, &QDialog::reject);
+    QPushButton *btnSave = new QPushButton(m_editMode ? "Update Changes" : "Save Product", this);
+    btnSave->setCursor(Qt::PointingHandCursor);
+    btnSave->setStyleSheet("background-color: #27ae60; color: white; padding: 10px; border-radius: 4px; font-weight: bold;");
+    connect(btnSave, &QPushButton::clicked, this, &AddProductDialog::onSave);
 
-    btnLayout->addWidget(m_btnCancel);
-    btnLayout->addWidget(m_btnSave);
-
-    mainLayout->addWidget(m_titleLabel);
-    mainLayout->addLayout(form);
+    btnLayout->addWidget(btnCancel);
+    btnLayout->addWidget(btnSave);
     mainLayout->addLayout(btnLayout);
 }
 
-void AddProductDialog::loadData(int id, const QString &name, const QString &barcode, double cost, double price, int stock) {
-    m_editProductId = id;
-    m_nameInput->setText(name);
-    m_barcodeInput->setText(barcode);
-    m_costInput->setValue(cost);
-    m_priceInput->setValue(price);
-    m_stockInput->setValue(stock);
-    m_titleLabel->setText("Edit Product");
-    m_btnSave->setText("Update Product");
+void AddProductDialog::loadProductData() {
+    QSqlQuery q;
+    q.prepare("SELECT barcode, name, buy_price, sell_price, stock_qty FROM products WHERE id = :id");
+    q.bindValue(":id", m_productId);
+
+    if (q.exec() && q.next()) {
+        m_barcodeEdit->setText(q.value(0).toString());
+        m_nameEdit->setText(q.value(1).toString());
+        m_buyPriceEdit->setValue(q.value(2).toDouble());
+        m_sellPriceEdit->setValue(q.value(3).toDouble());
+        m_stockEdit->setValue(q.value(4).toInt());
+    } else {
+        QMessageBox::warning(this, "Error", "Could not load product details.");
+        close();
+    }
 }
 
-void AddProductDialog::onSaveClicked() {
-    QString name = m_nameInput->text().trimmed();
-    QString barcode = m_barcodeInput->text().trimmed();
-    double cost = m_costInput->value();
-    double price = m_priceInput->value();
-    int stock = m_stockInput->value();
+void AddProductDialog::onSave() {
+    QString barcode = m_barcodeEdit->text();
+    QString name = m_nameEdit->text();
+    double buy = m_buyPriceEdit->value();
+    double sell = m_sellPriceEdit->value();
+    int stock = m_stockEdit->value();
 
-    if (name.isEmpty() || barcode.isEmpty()) {
-        QMessageBox::warning(this, "Missing Info", "Name and Barcode required.");
+    if (name.isEmpty()) {
+        QMessageBox::warning(this, "Input Error", "Product Name is required.");
         return;
     }
 
-    QSqlQuery query;
-    if (m_editProductId == -1) {
-        query.prepare("INSERT INTO products (name, barcode, cost_price, sell_price, stock_qty) VALUES (:n, :b, :c, :s, :q)");
-    } else {
-        query.prepare("UPDATE products SET name=:n, barcode=:b, cost_price=:c, sell_price=:s, stock_qty=:q WHERE id=:id");
-        query.bindValue(":id", m_editProductId);
-    }
-    query.bindValue(":n", name);
-    query.bindValue(":b", barcode);
-    query.bindValue(":c", cost);
-    query.bindValue(":s", price);
-    query.bindValue(":q", stock);
+    QSqlQuery q;
+    bool success = false;
 
-    if (query.exec()) {
-        accept();
+    if (m_editMode) {
+        // --- UPDATE EXISTING PRODUCT ---
+        q.prepare("UPDATE products SET barcode=:b, name=:n, buy_price=:buy, sell_price=:sell, stock_qty=:s WHERE id=:id");
+        q.bindValue(":b", barcode);
+        q.bindValue(":n", name);
+        q.bindValue(":buy", buy);
+        q.bindValue(":sell", sell);
+        q.bindValue(":s", stock);
+        q.bindValue(":id", m_productId);
     } else {
-        QMessageBox::critical(this, "Error", query.lastError().text());
+        // --- ADD NEW PRODUCT ---
+        q.prepare("INSERT INTO products (barcode, name, buy_price, sell_price, stock_qty) VALUES (:b, :n, :buy, :sell, :s)");
+        q.bindValue(":b", barcode);
+        q.bindValue(":n", name);
+        q.bindValue(":buy", buy);
+        q.bindValue(":sell", sell);
+        q.bindValue(":s", stock);
     }
-}
 
-void AddProductDialog::applyStyles() {
-    this->setStyleSheet(
-        "QDialog { background-color: white; }"
-        "QLabel { color: #333; font-weight: bold; }"
-        "QLineEdit, QSpinBox, QDoubleSpinBox { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }"
-        "QPushButton { background-color: #27ae60; color: white; padding: 8px; border-radius: 4px; }"
-        "QPushButton#btnCancel { background-color: #c0392b; }"
-    );
+    if (q.exec()) {
+        accept(); // Closes the dialog and returns "Accepted"
+    } else {
+        QMessageBox::critical(this, "Database Error", "Failed to save product:\n" + q.lastError().text());
+    }
 }
