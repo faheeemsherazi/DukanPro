@@ -168,18 +168,12 @@ void InventoryWidget::loadInventory(const QString &filter) {
     }
 
     // Now query uses the CORRECTED column names from our repair function
-    QString qStr = "SELECT id, barcode, name, buy_price, sell_price, stock_qty FROM products";
-    if (!filter.isEmpty()) {
-        qStr += " WHERE name LIKE '%" + filter + "%' OR barcode LIKE '%" + filter + "%'";
-    }
-    qStr += " ORDER BY id DESC";
-
+    QString qStr = "SELECT rowid, barcode, name, buy_price, sell_price, stock_qty FROM products";
     QSqlQuery q;
-    if (!q.exec(qStr)) {
-        // If this still fails, it means the repair didn't work or DB is locked.
-        qDebug() << "Inventory Load Error: " << q.lastError().text();
-        return;
-    }
+    q.prepare(qStr + " WHERE name LIKE ? OR barcode LIKE ? ORDER BY rowid DESC");
+    q.addBindValue("%"+filter+"%");
+    q.addBindValue("%"+filter+"%");
+    if (!q.exec()) return;
 
     int row = 0;
     while(q.next()) {
@@ -255,7 +249,7 @@ void InventoryWidget::onDeleteProduct() {
 
     if (reply == QMessageBox::Yes) {
         QSqlQuery q;
-        q.prepare("DELETE FROM products WHERE id = :id");
+        q.prepare("DELETE FROM products WHERE rowid = :id");
         q.bindValue(":id", id);
         if(q.exec()) {
             loadInventory();

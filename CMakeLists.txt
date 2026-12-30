@@ -24,15 +24,13 @@ include_directories(
 )
 
 # 4. Define the Executable
-add_executable(DukanPro
-        src/main.cpp
+add_library(Store STATIC
+        src/Store.cpp
         src/db/Backup.cpp
+        src/db/Returns.cpp
         src/db/DatabaseManager.cpp
         src/db/DatabaseManager.h
         src/db/Schema.h
-        src/db/Schema.h
-        src/db/DatabaseManager.cpp
-        src/db/DatabaseManager.h
         src/ui/login/LoginDialog.cpp
         src/ui/login/LoginDialog.h
         src/ui/dashboard/Dashboard.cpp
@@ -43,8 +41,6 @@ add_executable(DukanPro
         src/ui/inventory/AddProductDialog.h
         src/ui/pos/PosWidget.cpp
         src/ui/pos/PosWidget.h
-        src/ui/pos/QuantityDialog.cpp
-        src/ui/pos/QuantityDialog.h
         src/ui/pos/AddCustomerDialog.cpp
         src/ui/pos/AddCustomerDialog.h
         src/ui/pos/SelectCustomerDialog.cpp
@@ -60,17 +56,23 @@ add_executable(DukanPro
 )
 
 # 5. Link Libraries
-target_link_libraries(DukanPro PRIVATE
+target_link_libraries(Store PUBLIC
         Qt6::Widgets
         Qt6::Sql
         Qt6::Network
         Qt6::PrintSupport
         Qt6::Core
 )
+add_executable(DukanPro src/main.cpp)
+target_link_libraries(DukanPro PRIVATE Store)
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(CheckoutTest tests/CheckoutTest.cpp src/db/Backup.cpp src/ui/pos/PaymentDialog.cpp)
-    target_link_libraries(CheckoutTest PRIVATE Qt6::Widgets Qt6::Sql)
+    add_executable(CheckoutTest tests/CheckoutTest.cpp)
+    target_link_libraries(CheckoutTest PRIVATE Store)
     add_test(NAME CheckoutAndRecovery COMMAND CheckoutTest -platform offscreen)
     set_tests_properties(CheckoutAndRecovery PROPERTIES TIMEOUT 15)
+    add_executable(RegisterTest tests/RegisterTest.cpp)
+    target_link_libraries(RegisterTest PRIVATE Store)
+    add_test(NAME RegisterFlow COMMAND RegisterTest -platform offscreen)
+    set_tests_properties(RegisterFlow PROPERTIES TIMEOUT 25)
 endif()

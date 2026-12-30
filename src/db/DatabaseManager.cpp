@@ -1,3 +1,6 @@
+#include <QSqlRecord>
+#include <QDir>
+#include <QStandardPaths>
 #include <QFileInfo>
 #include "DatabaseManager.h"
 #include <QDebug>
@@ -29,7 +32,10 @@ bool DatabaseManager::openDatabase() {
             return false;
         }
     } else {
-        dbPath = "/home/faheem/.local/share/DukanPro/dukan.db";
+        const QString legacy = "/home/faheem/.local/share/DukanPro/dukan.db";
+        QDir dir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+        if (!dir.mkpath(".")) return false;
+        dbPath = QFileInfo::exists(legacy) ? legacy : dir.filePath("dukan.db");
     }
 
     m_db = QSqlDatabase::addDatabase("QSQLITE");
@@ -39,14 +45,6 @@ bool DatabaseManager::openDatabase() {
         qDebug() << "Error: Connection failed: " << m_db.lastError().text();
         return false;
     }
-
-    // Print success message
-    QFile dbFile(dbPath);
-    qDebug() << "------------------------------------------------";
-    qDebug() << "SUCCESS! CONNECTED TO RECOVERED DATA.";
-    qDebug() << "Database Path:" << dbPath;
-    qDebug() << "File Size:" << dbFile.size() << "bytes"; // Should be around 45056
-    qDebug() << "------------------------------------------------";
 
     return true;
 }
@@ -60,4 +58,12 @@ void DatabaseManager::initTables() {
     query.exec("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, total_debt REAL DEFAULT 0, last_payment_date DATETIME)");
     query.exec("CREATE TABLE IF NOT EXISTS sales (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp DATETIME, customer_id INTEGER, total_amount REAL, paid_amount REAL, payment_mode TEXT)");
     query.exec("CREATE TABLE IF NOT EXISTS sale_items (id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER, product_id TEXT, product_name TEXT, qty INTEGER, price REAL, subtotal REAL)");
+    if (!m_db.record("settings").contains("shop_phone"))
+        query.exec("ALTER TABLE settings ADD COLUMN shop_phone TEXT");
+    query.exec("CREATE TABLE IF NOT EXISTS cash_returns(original INTEGER PRIMARY KEY,refund INTEGER UNIQUE NOT NULL,reason TEXT NOT NULL)");
+    query.exec("CREATE TABLE IF NOT EXISTS split_tenders(sale_id INTEGER PRIMARY KEY, cash_cents INTEGER NOT NULL, card_cents INTEGER NOT NULL)");
+    query.exec("INSERT OR IGNORE INTO settings(id,shop_name) VALUES(1,'DukanPro')");
+    query.exec("CREATE TABLE IF NOT EXISTS held_orders(id INTEGER PRIMARY KEY, created TEXT DEFAULT CURRENT_TIMESTAMP, customer INTEGER, label TEXT, cart BLOB)");
+    query.exec("CREATE INDEX IF NOT EXISTS sales_time ON sales(timestamp)");
+    query.exec("CREATE INDEX IF NOT EXISTS lines_sale ON sale_items(sale_id)");
 }

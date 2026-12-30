@@ -32,7 +32,6 @@ private:
     QPushButton *m_btnChangePass;
 
     void setupUI();
-    void applyStyles();
     void loadSettings();
 };
 

@@ -34,7 +34,6 @@ private:
 
     void setupUI();
     void loadCustomers();
-    void applyStyles();
 };
 
 #endif // SELECTCUSTOMERDIALOG_H

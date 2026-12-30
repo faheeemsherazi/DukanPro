@@ -18,28 +18,16 @@ public:
     double getCashPaid() const;
     QString getPaymentMode() const;
 
-private slots:
-    void calculateTotals(const QString &text); // Live math calculation
-    void onConfirmClicked();
+    double cardAmount() const;
+    bool split() const;
 
 private:
-    double m_billAmount;
-    double m_oldDebt;
-    int m_customerId;
-
-    QLabel *m_lblTotalPayable;
-    QLabel *m_lblOldDebt;
-    QLabel *m_lblGrandTotal; // Bill + Debt
-
-    QLineEdit *m_inputCash;
-    QComboBox *m_comboMode;
-    QLabel *m_lblChangeOrDebt; // Shows Green (Change) or Red (New Debt)
-
-    QPushButton *m_btnConfirm;
-    QPushButton *m_btnCancel;
-
-    void setupUI(const QString &customerName);
-    void applyStyles();
+    void calculateTotals();
+    qint64 due;
+    bool walkIn;
+    QLineEdit *input;
+    QComboBox *mode;
+    QLabel *balance;
+    QPushButton *confirm;
 };
-
-#endif // PAYMENTDIALOG_H
+#endif

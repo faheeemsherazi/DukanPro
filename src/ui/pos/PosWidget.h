@@ -22,6 +22,8 @@ class PosWidget : public QWidget {
 
 public:
     explicit PosWidget(QWidget *parent = nullptr);
+    void refresh();
+    bool hasCart() const { return !m_cartItems.isEmpty(); }
 
     signals:
         // --- THIS IS THE NEW SIGNAL ---
@@ -52,7 +54,12 @@ private:
     void updateProductTable(const QString &filter = "");
     void updateCartTable();
     void calculateTotals();
-    void applyStyles();
+    void adjust(int delta);
+    void park();
+    void resume();
+    void clearCart();
+    QPushButton *checkout;
+    QPushButton *held;
 };
 
 #endif // POSWIDGET_H

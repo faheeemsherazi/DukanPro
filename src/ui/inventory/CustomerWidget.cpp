@@ -117,12 +117,12 @@ void CustomerWidget::setupUI() {
 void CustomerWidget::loadCustomers(const QString &filter) {
     m_table->setRowCount(0);
     QString qStr = "SELECT id, name, phone, total_debt, last_payment_date FROM customers";
-    if (!filter.isEmpty()) {
-        qStr += " WHERE name LIKE '%" + filter + "%' OR phone LIKE '%" + filter + "%'";
-    }
-    qStr += " ORDER BY id DESC";
+    QSqlQuery q;
+    q.prepare(qStr + " WHERE name LIKE ? OR phone LIKE ? ORDER BY rowid DESC");
+    q.addBindValue("%"+filter+"%");
+    q.addBindValue("%"+filter+"%");
+    if (!q.exec()) return;
 
-    QSqlQuery q(qStr);
     int row = 0;
     while(q.next()) {
         m_table->insertRow(row);
@@ -239,23 +239,28 @@ void CustomerWidget::onReceivePayment() {
     if (dlg.exec() == QDialog::Accepted) {
         double amount = spinAmount->value();
         if (amount > 0) {
-            QSqlDatabase::database().transaction();
+            auto db=QSqlDatabase::database();
+            if (!db.transaction()) return;
 
             // A. Update Debt
             QSqlQuery qUpdate;
-            qUpdate.prepare("UPDATE customers SET total_debt = total_debt - :amt, last_payment_date = datetime('now', 'localtime') WHERE id = :id");
+            qUpdate.prepare("UPDATE customers SET total_debt = total_debt - :amt, last_payment_date = datetime('now') WHERE id = :id AND total_debt >= :amt");
             qUpdate.bindValue(":amt", amount);
             qUpdate.bindValue(":id", custId);
-            qUpdate.exec();
+
 
             // B. Add to Ledger (Marked as Debt Payment)
             QSqlQuery qLedger;
-            qLedger.prepare("INSERT INTO sales (timestamp, customer_id, total_amount, paid_amount, payment_mode) VALUES (datetime('now', 'localtime'), :id, 0, :amt, 'Debt Payment')");
+            qLedger.prepare("INSERT INTO sales (timestamp, customer_id, total_amount, paid_amount, payment_mode) VALUES (datetime('now'), :id, 0, :amt, 'Debt Payment')");
             qLedger.bindValue(":id", custId);
             qLedger.bindValue(":amt", amount);
-            qLedger.exec();
 
-            QSqlDatabase::database().commit();
+
+            if (!qUpdate.exec() || qUpdate.numRowsAffected()!=1 || !qLedger.exec() || !db.commit()) {
+                db.rollback();
+                QMessageBox::warning(this,"Payment failed","Refresh the customer balance and try again.");
+                return;
+            }
             loadCustomers();
 
             // Success Popup

@@ -1,3 +1,4 @@
+#include "db/Passwords.h"
 #include "db/Backup.h"
 #include <QFileDialog>
 #include "SettingsWidget.h"
@@ -14,7 +15,7 @@
 SettingsWidget::SettingsWidget(QWidget *parent) : QWidget(parent) {
     setupUI();
     loadSettings();
-    applyStyles();
+
 }
 
 void SettingsWidget::refresh() {
@@ -28,7 +29,7 @@ void SettingsWidget::setupUI() {
 
     // Card Container (Forces White Background)
     QFrame *card = new QFrame(this);
-    card->setObjectName("card");
+    card->setObjectName("panel");
     card->setMaximumWidth(560);
 
     QVBoxLayout *layout = new QVBoxLayout(card);
@@ -36,14 +37,14 @@ void SettingsWidget::setupUI() {
     layout->setContentsMargins(40, 40, 40, 40);
 
     // Header
-    QLabel *mainTitle = new QLabel("⚙ Settings", card);
-    mainTitle->setObjectName("mainTitle");
+    QLabel *mainTitle = new QLabel("Store preferences", card);
+    mainTitle->setObjectName("heading");
     mainTitle->setAlignment(Qt::AlignCenter);
     layout->addWidget(mainTitle);
 
     // Shop Details
-    QLabel *lblShop = new QLabel("🏪 Shop Branding", card);
-    lblShop->setObjectName("sectionHeader");
+    QLabel *lblShop = new QLabel("Shop details", card);
+    lblShop->setObjectName("hint");
 
     m_shopNameInput = new QLineEdit(card);
     m_shopNameInput->setPlaceholderText("Shop Name");
@@ -52,6 +53,7 @@ void SettingsWidget::setupUI() {
     m_shopPhoneInput->setPlaceholderText("Shop Contact Number");
 
     m_btnSaveDetails = new QPushButton("Save Details", card);
+    m_btnSaveDetails->setObjectName("primary");
     m_btnSaveDetails->setCursor(Qt::PointingHandCursor);
     connect(m_btnSaveDetails, &QPushButton::clicked, this, &SettingsWidget::onSaveShopDetails);
 
@@ -68,8 +70,8 @@ void SettingsWidget::setupUI() {
     layout->addWidget(line);
 
     // Security
-    QLabel *lblSec = new QLabel("🔐 Security", card);
-    lblSec->setObjectName("sectionHeader");
+    QLabel *lblSec = new QLabel("Administrator password", card);
+    lblSec->setObjectName("hint");
 
     m_currentPassInput = new QLineEdit(card);
     m_currentPassInput->setPlaceholderText("Current Password");
@@ -148,45 +150,24 @@ void SettingsWidget::onChangePassword() {
     QString currentPass = m_currentPassInput->text();
     QString newPass = m_newPassInput->text();
 
-    if (newPass.isEmpty()) {
-         QMessageBox::warning(this, "Error", "New password cannot be empty!");
+    if (newPass.size() < 10) {
+         QMessageBox::warning(this, "Error", "Use at least 10 characters.");
          return;
     }
 
-    QByteArray hashedCurrent = QCryptographicHash::hash(currentPass.toUtf8(), QCryptographicHash::Sha256).toHex();
-    QByteArray hashedNew = QCryptographicHash::hash(newPass.toUtf8(), QCryptographicHash::Sha256).toHex();
-
-    QSqlQuery checkQuery;
-    checkQuery.prepare("SELECT password FROM users WHERE username = 'admin' AND password = :p");
-    checkQuery.bindValue(":p", QString(hashedCurrent));
-
-    if (checkQuery.exec() && checkQuery.next()) {
+    QSqlQuery checkQuery("SELECT password FROM users WHERE username='admin'");
+    if (checkQuery.next() && Passwords::matches(currentPass,checkQuery.value(0).toString())) {
         QSqlQuery updateQuery;
-        updateQuery.prepare("UPDATE users SET password = :p WHERE username = 'admin'");
-        updateQuery.bindValue(":p", QString(hashedNew));
-
-        if (updateQuery.exec()) {
-            QMessageBox::information(this, "Success", "Password changed successfully!");
-            m_currentPassInput->clear();
-            m_newPassInput->clear();
+        updateQuery.prepare("UPDATE users SET password = ? WHERE username = 'admin'");
+        updateQuery.addBindValue(Passwords::encode(newPass));
+        if (!updateQuery.exec()) {
+            QMessageBox::warning(this,"Security","Unable to update password.");
+            return;
         }
+        m_currentPassInput->clear();
+        m_newPassInput->clear();
+        QMessageBox::information(this,"Security","Password changed.");
     } else {
-        QMessageBox::warning(this, "Error", "Current password is incorrect!");
+        QMessageBox::warning(this,"Security","Incorrect current password.");
     }
-}
-
-void SettingsWidget::applyStyles() {
-    this->setStyleSheet(
-        // Force text colors to be dark (readable) even in dark mode
-        "SettingsWidget { background-color: #2c3e50; }"
-        "QFrame#card { background-color: white; border-radius: 10px; border: 1px solid #bdc3c7; }"
-        "QLabel { color: #2c3e50; }"
-        "QLabel#mainTitle { font-size: 24px; font-weight: bold; margin-bottom: 10px; }"
-        "QLabel#sectionHeader { font-size: 16px; font-weight: bold; color: #7f8c8d; margin-top: 5px; }"
-        "QLineEdit { padding: 12px; border: 2px solid #ecf0f1; border-radius: 6px; font-size: 14px; background: white; color: black; selection-background-color: #3498db; }"
-        "QLineEdit:focus { border: 2px solid #3498db; }"
-        "QPushButton { padding: 12px; background-color: #3498db; color: white; border-radius: 6px; font-weight: bold; border: none; font-size: 14px; }"
-        "QPushButton:hover { background-color: #2980b9; }"
-        "QPushButton#btnDanger { background-color: #e67e22; margin-top: 5px; }"
-    );
 }

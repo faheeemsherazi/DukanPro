@@ -6,11 +6,9 @@
 
 SelectCustomerDialog::SelectCustomerDialog(QWidget *parent) : QDialog(parent) {
     // 1. Setup Window (Frameless)
-    setWindowFlags(Qt::FramelessWindowHint | Qt::Dialog);
-    setAttribute(Qt::WA_TranslucentBackground);
+    setWindowTitle("Choose customer");
 
     setupUI();
-    applyStyles();
     loadCustomers();
 }
 
@@ -22,7 +20,7 @@ void SelectCustomerDialog::setupUI() {
     // Main White Card
     QWidget *container = new QWidget(this);
     container->setObjectName("container");
-    container->setFixedSize(400, 500);
+    container->setMinimumSize(400, 440);
 
     QVBoxLayout *layout = new QVBoxLayout(container);
     layout->setSpacing(15);
@@ -104,7 +102,7 @@ void SelectCustomerDialog::onSearchChanged(const QString &text) {
 }
 
 void SelectCustomerDialog::onConfirm() {
-    if (m_listWidget->currentItem()) {
+    if (m_listWidget->currentItem() && !m_listWidget->currentItem()->isHidden()) {
         m_selectedId = m_listWidget->currentItem()->data(Qt::UserRole).toInt();
         m_selectedName = m_listWidget->currentItem()->data(Qt::UserRole + 1).toString();
         accept();
@@ -115,25 +113,3 @@ void SelectCustomerDialog::onConfirm() {
 
 int SelectCustomerDialog::getSelectedId() const { return m_selectedId; }
 QString SelectCustomerDialog::getSelectedName() const { return m_selectedName; }
-
-void SelectCustomerDialog::applyStyles() {
-    this->setStyleSheet(
-        // Force WHITE background on everything to fix Dark Mode issues
-        "QWidget#container { background-color: white; border-radius: 12px; border: 2px solid #bdc3c7; }"
-
-        "QLineEdit { padding: 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; background: #fafafa; color: black; }"
-        "QLineEdit:focus { border: 2px solid #3498db; background: white; }"
-
-        // FIXED: Added 'background-color: white' here
-        "QListWidget { background-color: white; border: 1px solid #eee; border-radius: 6px; font-size: 14px; color: #333; outline: none; }"
-
-        "QListWidget::item { padding: 10px; border-bottom: 1px solid #f9f9f9; }"
-        "QListWidget::item:selected { background-color: #e3f2fd; color: #2c3e50; border-radius: 4px; }"
-
-        "QPushButton { padding: 10px; border-radius: 6px; font-weight: bold; font-size: 13px; border: none; }"
-        "QPushButton#btnSelect { background-color: #27ae60; color: white; }"
-        "QPushButton#btnSelect:hover { background-color: #219150; }"
-        "QPushButton#btnCancel { background-color: #e74c3c; color: white; }"
-        "QPushButton#btnCancel:hover { background-color: #c0392b; }"
-    );
-}

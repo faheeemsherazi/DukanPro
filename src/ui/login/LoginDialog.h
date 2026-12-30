@@ -21,13 +21,11 @@ private:
     QLineEdit *m_usernameInput;
     QLineEdit *m_passwordInput;
     QPushButton *m_btnLogin;
-    QPushButton *m_btnCancel;
 
     // Internal Data
     QString m_loggedInUser;
 
     void setupUI();
-    void applyStyles();
 };
 
 #endif // LOGINDIALOG_H

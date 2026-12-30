@@ -9,7 +9,7 @@
 
 AddCustomerDialog::AddCustomerDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Add New Customer");
-    setFixedSize(350, 320);
+    setMinimumWidth(380);
     setupUI();
 }
 
@@ -37,8 +37,7 @@ void AddCustomerDialog::setupUI() {
     QPushButton *btnCancel = new QPushButton("Cancel", this);
     QPushButton *btnSave = new QPushButton("Save Customer", this);
 
-    btnCancel->setStyleSheet("background-color: #e74c3c; color: white; padding: 10px; border-radius: 4px; border: none; font-weight: bold;");
-    btnSave->setStyleSheet("background-color: #27ae60; color: white; padding: 10px; border-radius: 4px; border: none; font-weight: bold;");
+    btnSave->setObjectName("primary");
 
     connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(btnSave, &QPushButton::clicked, this, &AddCustomerDialog::onSave);
