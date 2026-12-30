@@ -1,3 +1,4 @@
+#include "db/Backup.h"
 #include <QApplication>
 #include "ui/login/LoginDialog.h"
 #include "ui/dashboard/Dashboard.h"
@@ -23,6 +24,7 @@ int main(int argc, char *argv[]) {
         Dashboard *dashboard = new Dashboard();
         dashboard->resize(1280, 800);
         dashboard->show();
+        Backup::startTimer();
         return a.exec();
     }
 

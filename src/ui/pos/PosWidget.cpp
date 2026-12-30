@@ -228,14 +228,22 @@ void PosWidget::onCheckoutClicked() {
 
     PaymentDialog dlg(billTotal, custId, custName, oldDebt, this);
     if (dlg.exec() == QDialog::Accepted) {
-        double paid = dlg.getCashPaid();
+        double tendered = dlg.getCashPaid();
         QString mode = dlg.getPaymentMode();
-        double grandTotal = billTotal + oldDebt;
-        double newBalance = grandTotal - paid;
+        double grandTotal = qRound64((billTotal + oldDebt) * 100) / 100.0;
+        double paid = qMin(tendered, grandTotal);
+        double change = qRound64((tendered - paid) * 100) / 100.0;
+        double newBalance = qRound64((grandTotal - paid) * 100) / 100.0;
         double finalDebt = (newBalance > 0) ? newBalance : 0;
 
         // 2. Save to Database
-        QSqlDatabase::database().transaction();
+        auto db = QSqlDatabase::database();
+        auto failed = [this, &db](bool rollback) {
+            if (rollback) db.rollback();
+            QMessageBox::critical(this, "Sale not confirmed",
+                "Check stock and database access. Reconcile any external payment before retrying. Do not charge twice.");
+        };
+        if (!db.transaction()) return failed(false);
 
         QSqlQuery qSale;
         qSale.prepare("INSERT INTO sales (timestamp, customer_id, total_amount, paid_amount, payment_mode) VALUES (datetime('now'), :cid, :total, :paid, :mode)");
@@ -243,7 +251,7 @@ void PosWidget::onCheckoutClicked() {
         qSale.bindValue(":total", billTotal);
         qSale.bindValue(":paid", paid);
         qSale.bindValue(":mode", mode);
-        qSale.exec();
+        if (!qSale.exec() || qSale.numRowsAffected() != 1) return failed(true);
         int saleId = qSale.lastInsertId().toInt();
 
         for (const auto &item : m_cartItems) {
@@ -255,13 +263,13 @@ void PosWidget::onCheckoutClicked() {
             qItem.bindValue(":qty", item.qty);
             qItem.bindValue(":price", item.price);
             qItem.bindValue(":sub", item.subtotal);
-            qItem.exec();
+            if (!qItem.exec() || qItem.numRowsAffected() != 1) return failed(true);
 
             QSqlQuery qStock;
-            qStock.prepare("UPDATE products SET stock_qty = stock_qty - :qty WHERE barcode = :code");
+            qStock.prepare("UPDATE products SET stock_qty = stock_qty - :qty WHERE barcode = :code AND stock_qty >= :qty");
             qStock.bindValue(":qty", item.qty);
             qStock.bindValue(":code", item.barcode);
-            qStock.exec();
+            if (!qStock.exec() || qStock.numRowsAffected() != 1) return failed(true);
         }
 
         if (custId > 0) {
@@ -269,9 +277,9 @@ void PosWidget::onCheckoutClicked() {
             qDebt.prepare("UPDATE customers SET total_debt = :d, last_payment_date = datetime('now') WHERE id = :id");
             qDebt.bindValue(":d", finalDebt);
             qDebt.bindValue(":id", custId);
-            qDebt.exec();
+            if (!qDebt.exec() || qDebt.numRowsAffected() != 1) return failed(true);
         }
-        QSqlDatabase::database().commit();
+        if (!db.commit()) return failed(true);
 
         // 3. Update UI & Shout to Dashboard
         updateProductTable();
@@ -313,6 +321,8 @@ void PosWidget::onCheckoutClicked() {
                     out << "<tr><td>Prev Balance:</td><td class='right'>" << oldDebt << "</td></tr>";
                     out << "<tr class='bold'><td>Grand Total:</td><td class='right'>" << grandTotal << "</td></tr>";
                 }
+                out << "<tr><td>Method</td><td>" << mode << "</td></tr>";
+                if (change > 0) out << "<tr><td>Change</td><td>" << change << "</td></tr>";
                 out << "<tr><td>Paid:</td><td class='right'>" << paid << "</td></tr>";
                 if (custId > 0) out << "<tr class='bold'><td>Balance:</td><td class='right'>" << newBalance << "</td></tr>";
                 out << "</table><br><p style='text-align:center'>Thank You!</p></body></html>";
@@ -346,6 +356,8 @@ void PosWidget::onCheckoutClicked() {
                 text += "Prev Balance: " + QString::number(oldDebt) + "\n";
                 text += "*Grand Total: " + QString::number(grandTotal) + "*\n";
             }
+            text += "Method: " + mode + "\n";
+            if (change > 0) text += "Change: " + QString::number(change, 'f', 2) + "\n";
             text += "Paid: " + QString::number(paid) + "\n";
             if (custId > 0) {
                 text += "Remaining: " + QString::number(newBalance) + "\n";

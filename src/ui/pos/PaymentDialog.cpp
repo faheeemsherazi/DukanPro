@@ -20,10 +20,10 @@ void PaymentDialog::setupUI(const QString &customerName) {
 
     QWidget *container = new QWidget(this);
     container->setObjectName("container");
-    container->setFixedSize(450, 700);
+    container->setMinimumWidth(380);
 
     QVBoxLayout *layout = new QVBoxLayout(container);
-    layout->setSpacing(15);
+    layout->setSpacing(8);
     layout->setContentsMargins(30, 30, 30, 30);
 
     // --- 1. SHOP NAME HEADER (Receipt Style) ---
@@ -63,15 +63,20 @@ void PaymentDialog::setupUI(const QString &customerName) {
     m_lblGrandTotal->setAlignment(Qt::AlignCenter);
 
     // --- Inputs ---
-    QLabel *lblCash = new QLabel("Cash Received:", container);
+    QLabel *lblCash = new QLabel("Amount received (Rs.)", container);
     m_inputCash = new QLineEdit(container);
     m_inputCash->setPlaceholderText("Enter Amount...");
-    m_inputCash->setValidator(new QDoubleValidator(0, 1000000, 2, this));
+    auto validator = new QDoubleValidator(0, 1000000, 2, this);
+    auto locale = QLocale::c();
+    locale.setNumberOptions(QLocale::RejectGroupSeparator);
+    validator->setLocale(locale);
+    validator->setNotation(QDoubleValidator::StandardNotation);
+    m_inputCash->setValidator(validator);
     connect(m_inputCash, &QLineEdit::textChanged, this, &PaymentDialog::calculateTotals);
 
     QLabel *lblMode = new QLabel("Payment Mode:", container);
     m_comboMode = new QComboBox(container);
-    m_comboMode->addItems({"Cash", "EasyPaisa", "JazzCash", "Bank Transfer"});
+    m_comboMode->addItems({"Cash", "Card", "EasyPaisa", "JazzCash", "Bank Transfer"});
 
     // --- Balance ---
     m_lblChangeOrDebt = new QLabel("Balance: Rs. 0", container);
@@ -103,10 +108,24 @@ void PaymentDialog::setupUI(const QString &customerName) {
     layout->addWidget(lblBill);
     layout->addWidget(m_lblGrandTotal);
     layout->addSpacing(10);
-    layout->addWidget(lblCash);
-    layout->addWidget(m_inputCash);
+
     layout->addWidget(lblMode);
     layout->addWidget(m_comboMode);
+    layout->addWidget(lblCash);
+    auto amounts = new QHBoxLayout;
+    auto exact = new QPushButton("Exact", container);
+    exact->setStyleSheet("background: #2463aa;");
+    exact->setAutoDefault(false);
+    amounts->addWidget(m_inputCash);
+    amounts->addWidget(exact);
+    layout->addLayout(amounts);
+    connect(exact, &QPushButton::clicked, this, [this, totalPayable] {
+        m_inputCash->setText(QString::number(totalPayable, 'f', 2));
+    });
+    connect(m_comboMode, &QComboBox::currentTextChanged, this, [this](const QString &mode) {
+        m_btnConfirm->setText(mode == "Card" ? "Record terminal payment" : "Confirm payment");
+        calculateTotals(m_inputCash->text());
+    });
     layout->addWidget(m_lblChangeOrDebt);
     layout->addStretch();
     layout->addLayout(btnLayout);
@@ -115,33 +134,28 @@ void PaymentDialog::setupUI(const QString &customerName) {
 }
 
 void PaymentDialog::calculateTotals(const QString &text) {
-    double cash = text.toDouble();
-    double totalPayable = m_billAmount + m_oldDebt;
-    double diff = cash - totalPayable;
-
-    if (m_customerId == 0) {
-        if (cash < m_billAmount) {
-            m_lblChangeOrDebt->setText("Walk-in must pay full Bill!");
-            m_lblChangeOrDebt->setStyleSheet("color: red; font-weight: bold; font-size: 16px;");
-            m_btnConfirm->setEnabled(false);
-        } else {
-            m_lblChangeOrDebt->setText(QString("Change: Rs. %1").arg(cash - m_billAmount));
-            m_lblChangeOrDebt->setStyleSheet("color: green; font-weight: bold; font-size: 18px;");
-            m_btnConfirm->setEnabled(true);
-        }
-    } else {
-        if (diff >= 0) {
-            m_lblChangeOrDebt->setText(QString("Change: Rs. %1").arg(diff));
-            m_lblChangeOrDebt->setStyleSheet("color: green; font-weight: bold; font-size: 18px;");
-        } else {
-            m_lblChangeOrDebt->setText(QString("New Ending Debt: Rs. %1").arg(abs(diff)));
-            m_lblChangeOrDebt->setStyleSheet("color: #c0392b; font-weight: bold; font-size: 18px;");
-        }
-        m_btnConfirm->setEnabled(true);
-    }
+    const auto paid = qRound64(text.toDouble() * 100);
+    const auto due = qRound64((m_billAmount + m_oldDebt) * 100);
+    const bool cash = getPaymentMode() == "Cash";
+    QString error;
+    if (!m_inputCash->hasAcceptableInput()) error = "Enter a valid amount";
+    else if (!cash && (paid <= 0 || paid > due)) error = "Check payment amount";
+    else if (!m_customerId && paid < due) error = "Walk-ins must pay in full";
+    m_btnConfirm->setEnabled(error.isEmpty());
+    m_lblChangeOrDebt->setStyleSheet(!error.isEmpty() || paid < due ?
+        "color:#b43830; font-weight:bold;" : "color:#08775b; font-weight:bold;");
+    m_lblChangeOrDebt->setText(!error.isEmpty() ? error :
+        QString(paid < due ? "Balance due: Rs. %1" : "Change: Rs. %1")
+            .arg(qAbs(paid - due) / 100.0, 0, 'f', 2));
 }
 
 void PaymentDialog::onConfirmClicked() {
+    if (getPaymentMode() == "Card" &&
+        QMessageBox::question(this, "External card terminal",
+            QString("Has the terminal approved Rs. %1? DukanPro only records the payment.")
+                .arg(getCashPaid(), 0, 'f', 2),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+        return;
     accept();
 }
 

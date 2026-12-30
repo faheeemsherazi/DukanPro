@@ -26,6 +26,7 @@ include_directories(
 # 4. Define the Executable
 add_executable(DukanPro
         src/main.cpp
+        src/db/Backup.cpp
         src/db/DatabaseManager.cpp
         src/db/DatabaseManager.h
         src/db/Schema.h
@@ -66,3 +67,10 @@ target_link_libraries(DukanPro PRIVATE
         Qt6::PrintSupport
         Qt6::Core
 )
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(CheckoutTest tests/CheckoutTest.cpp src/db/Backup.cpp src/ui/pos/PaymentDialog.cpp)
+    target_link_libraries(CheckoutTest PRIVATE Qt6::Widgets Qt6::Sql)
+    add_test(NAME CheckoutAndRecovery COMMAND CheckoutTest -platform offscreen)
+    set_tests_properties(CheckoutAndRecovery PROPERTIES TIMEOUT 15)
+endif()

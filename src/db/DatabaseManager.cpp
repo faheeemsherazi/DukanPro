@@ -1,3 +1,4 @@
+#include <QFileInfo>
 #include "DatabaseManager.h"
 #include <QDebug>
 #include <QSqlQuery>
@@ -20,8 +21,16 @@ DatabaseManager::~DatabaseManager() {
 }
 
 bool DatabaseManager::openDatabase() {
-    // --- POINTING TO THE BIGGEST FILE WE FOUND ---
-    QString dbPath = "/home/faheem/.local/share/DukanPro/dukan.db";
+    // A recovery copy must already exist. Never silently create an empty restore.
+    QString dbPath = qEnvironmentVariable("DUKANPRO_RESTORE_DB");
+    if (!dbPath.isEmpty()) {
+        if (!QFileInfo(dbPath).isFile()) {
+            qWarning() << "Recovery database not found";
+            return false;
+        }
+    } else {
+        dbPath = "/home/faheem/.local/share/DukanPro/dukan.db";
+    }
 
     m_db = QSqlDatabase::addDatabase("QSQLITE");
     m_db.setDatabaseName(dbPath);

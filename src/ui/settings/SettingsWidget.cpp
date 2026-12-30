@@ -1,3 +1,5 @@
+#include "db/Backup.h"
+#include <QFileDialog>
 #include "SettingsWidget.h"
 #include "../../db/DatabaseManager.h"
 #include <QVBoxLayout>
@@ -27,10 +29,10 @@ void SettingsWidget::setupUI() {
     // Card Container (Forces White Background)
     QFrame *card = new QFrame(this);
     card->setObjectName("card");
-    card->setFixedWidth(500);
+    card->setMaximumWidth(560);
 
     QVBoxLayout *layout = new QVBoxLayout(card);
-    layout->setSpacing(20);
+    layout->setSpacing(10);
     layout->setContentsMargins(40, 40, 40, 40);
 
     // Header
@@ -86,6 +88,32 @@ void SettingsWidget::setupUI() {
     layout->addWidget(m_currentPassInput);
     layout->addWidget(m_newPassInput);
     layout->addWidget(m_btnChangePass);
+    auto recovery = new QPushButton("Backup && recovery", card);
+    layout->addWidget(recovery);
+    connect(recovery, &QPushButton::clicked, this, [this] {
+        QMessageBox options(this);
+        options.setWindowTitle("Backup and recovery");
+        options.setTextFormat(Qt::PlainText);
+        options.setText(Backup::folder().isEmpty() ? "Hourly backups off" :
+            "Hourly backups while signed in to " + Backup::folder());
+        options.setInformativeText("Choose a private cloud-synced folder for offsite recovery. "
+            "Snapshots include all customer and login data, unencrypted. Your sync app handles uploads. "
+            "Remove old copies when needed. To recover, close DukanPro and copy a trusted snapshot "
+            "as dukan.db at the path below in an empty data folder.\n" +
+            QSqlDatabase::database().databaseName());
+        auto choose = options.addButton("Choose folder", QMessageBox::ActionRole);
+        auto save = options.addButton("Back up now", QMessageBox::ActionRole);
+        auto off = options.addButton("Turn off", QMessageBox::ActionRole);
+        options.addButton(QMessageBox::Close);
+        options.exec();
+        if (options.clickedButton() == choose) {
+            auto path = QFileDialog::getExistingDirectory(this, "Private backup folder");
+            if (path.isEmpty()) return;
+            Backup::setFolder(path);
+            Backup::run(true);
+        } else if (options.clickedButton() == save) Backup::run(true);
+        else if (options.clickedButton() == off) Backup::setFolder({});
+    });
     layout->addStretch();
 
     mainLayout->addWidget(card);
