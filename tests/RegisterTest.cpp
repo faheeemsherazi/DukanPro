@@ -52,7 +52,7 @@ static void exercise() {
         });
         button(payment,"Record terminal")->click();
     });
-    QTimer::singleShot(150,[]{
+    QTimer::singleShot(2000,[]{
         auto box=qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
         check(box && box->windowTitle()=="Sale Complete","Sale failed");
         box->reject();

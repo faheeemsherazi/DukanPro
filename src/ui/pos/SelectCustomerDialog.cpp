@@ -33,7 +33,7 @@ void SelectCustomerDialog::setupUI() {
 
     // Search Bar
     m_searchInput = new QLineEdit(container);
-    m_searchInput->setPlaceholderText("🔍 Search by Name or Phone...");
+    m_searchInput->setPlaceholderText("Search by Name or Phone...");
     connect(m_searchInput, &QLineEdit::textChanged, this, &SelectCustomerDialog::onSearchChanged);
 
     // List Widget

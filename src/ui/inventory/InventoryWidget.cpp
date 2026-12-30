@@ -88,25 +88,25 @@ void InventoryWidget::setupUI() {
     QHBoxLayout *topLayout = new QHBoxLayout;
 
     m_searchBar = new QLineEdit(this);
-    m_searchBar->setPlaceholderText("🔍 Search Product by Name or Barcode...");
+    m_searchBar->setPlaceholderText("Search Product by Name or Barcode...");
     m_searchBar->setFixedHeight(40);
     m_searchBar->setStyleSheet("QLineEdit { border: 1px solid #bdc3c7; border-radius: 4px; padding: 5px 10px; background: white; color: #2c3e50; font-size: 14px; }");
     connect(m_searchBar, &QLineEdit::textChanged, this, &InventoryWidget::onSearchProduct);
 
     // BUTTONS
-    m_btnAdd = new QPushButton("➕ Add Product", this);
+    m_btnAdd = new QPushButton("Add Product", this);
     m_btnAdd->setFixedSize(140, 40);
     m_btnAdd->setCursor(Qt::PointingHandCursor);
     m_btnAdd->setStyleSheet("QPushButton { background-color: #27ae60; color: white; border-radius: 4px; font-weight: bold; padding: 5px; } QPushButton:hover { background-color: #219150; }");
     connect(m_btnAdd, &QPushButton::clicked, this, &InventoryWidget::onAddProduct);
 
-    m_btnEdit = new QPushButton("✏ Edit Selected", this);
+    m_btnEdit = new QPushButton("Edit Selected", this);
     m_btnEdit->setFixedSize(140, 40);
     m_btnEdit->setCursor(Qt::PointingHandCursor);
     m_btnEdit->setStyleSheet("QPushButton { background-color: #2980b9; color: white; border-radius: 4px; font-weight: bold; padding: 5px; } QPushButton:hover { background-color: #1c6ea4; }");
     connect(m_btnEdit, &QPushButton::clicked, this, &InventoryWidget::onEditProduct);
 
-    m_btnDelete = new QPushButton("🗑 Delete Selected", this);
+    m_btnDelete = new QPushButton("Delete Selected", this);
     m_btnDelete->setFixedSize(150, 40);
     m_btnDelete->setCursor(Qt::PointingHandCursor);
     m_btnDelete->setStyleSheet("QPushButton { background-color: #c0392b; color: white; border-radius: 4px; font-weight: bold; padding: 5px; } QPushButton:hover { background-color: #a93226; }");

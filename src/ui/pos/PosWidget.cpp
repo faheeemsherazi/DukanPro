@@ -400,8 +400,8 @@ void PosWidget::onCheckoutClicked() {
         msgBox.setText("Transaction saved successfully.\nHow do you want to provide the receipt?");
         msgBox.setIcon(QMessageBox::Question);
 
-        QPushButton *btnPrint = msgBox.addButton("🖨 Print Receipt", QMessageBox::ActionRole);
-        QPushButton *btnWhatsApp = msgBox.addButton("📱 WhatsApp", QMessageBox::ActionRole);
+        QPushButton *btnPrint = msgBox.addButton("Print Receipt", QMessageBox::ActionRole);
+        QPushButton *btnWhatsApp = msgBox.addButton("WhatsApp", QMessageBox::ActionRole);
         QPushButton *btnClose = msgBox.addButton("Close", QMessageBox::RejectRole);
 
         msgBox.exec();

@@ -73,7 +73,7 @@ void CustomerHistoryDialog::setupUI() {
 
     ctrlLayout->addStretch();
 
-    QPushButton *btnPrint = new QPushButton("🖨 Print Statement", this);
+    QPushButton *btnPrint = new QPushButton("Print Statement", this);
     btnPrint->setCursor(Qt::PointingHandCursor);
     btnPrint->setStyleSheet("QPushButton { background-color: #27ae60; color: white; border-radius: 4px; padding: 6px 15px; font-weight: bold; } QPushButton:hover { background-color: #219150; }");
     connect(btnPrint, &QPushButton::clicked, this, &CustomerHistoryDialog::onPrintReport);

@@ -45,7 +45,7 @@ void CustomerWidget::setupUI() {
     QHBoxLayout *topLayout = new QHBoxLayout;
 
     m_searchBar = new QLineEdit(this);
-    m_searchBar->setPlaceholderText("🔍 Search Customer...");
+    m_searchBar->setPlaceholderText("Search Customer...");
     m_searchBar->setFixedHeight(40);
     m_searchBar->setStyleSheet("QLineEdit { border: 1px solid #bdc3c7; border-radius: 4px; padding: 5px 10px; background: white; color: #2c3e50; font-size: 14px; }");
     connect(m_searchBar, &QLineEdit::textChanged, this, &CustomerWidget::onSearchCustomer);
@@ -54,19 +54,19 @@ void CustomerWidget::setupUI() {
     QString btnGreenStyle = "QPushButton { background-color: #27ae60; color: white; border-radius: 4px; font-weight: bold; padding: 5px; } QPushButton:hover { background-color: #219150; }";
     QString btnBlueStyle = "QPushButton { background-color: #2980b9; color: white; border-radius: 4px; font-weight: bold; padding: 5px; } QPushButton:hover { background-color: #1c6ea4; }";
 
-    QPushButton *btnHistory = new QPushButton("📜 View History", this);
+    QPushButton *btnHistory = new QPushButton("View History", this);
     btnHistory->setFixedSize(180, 40);
     btnHistory->setCursor(Qt::PointingHandCursor);
     btnHistory->setStyleSheet(btnStyle);
     connect(btnHistory, &QPushButton::clicked, this, &CustomerWidget::onViewHistory);
 
-    QPushButton *btnPayment = new QPushButton("💰 Receive Payment", this);
+    QPushButton *btnPayment = new QPushButton("Receive Payment", this);
     btnPayment->setFixedSize(180, 40);
     btnPayment->setCursor(Qt::PointingHandCursor);
     btnPayment->setStyleSheet(btnBlueStyle);
     connect(btnPayment, &QPushButton::clicked, this, &CustomerWidget::onReceivePayment);
 
-    QPushButton *btnAdd = new QPushButton("➕ Add Customer", this);
+    QPushButton *btnAdd = new QPushButton("Add Customer", this);
     btnAdd->setFixedSize(160, 40);
     btnAdd->setCursor(Qt::PointingHandCursor);
     btnAdd->setStyleSheet(btnGreenStyle);
